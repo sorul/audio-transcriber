@@ -1,6 +1,7 @@
 '''Loopback-only browser interface for local transcript reading.'''
 
 from http import HTTPStatus
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
@@ -12,6 +13,7 @@ import webbrowser
 
 from audio_transcriber.config import Settings
 from audio_transcriber.pipeline import TranscriptionPipeline
+from audio_transcriber.utils.files import OutputExistsError, export_result
 from audio_transcriber.youtube import extract_video_id
 
 logger = logging.getLogger(__name__)
@@ -87,6 +89,9 @@ def create_server(
         ):
           raise ValueError('Invalid request payload.')
         url = payload['url'].strip()
+        language = payload.get('language', 'es')
+        if language not in ('es', 'en'):
+          raise ValueError('Unsupported language.')
         extract_video_id(url)
       except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
         self._json(
@@ -95,7 +100,18 @@ def create_server(
         )
         return
       try:
-        result = TranscriptionPipeline(settings).transcribe_result(url)
+        request_settings = settings.model_copy(update={'language': language})
+        result = TranscriptionPipeline(request_settings).transcribe_result(url)
+        for number in range(1, 1001):
+          candidate = result if number == 1 else replace(
+            result, title=f'{number} - {result.title}'
+          )
+          try:
+            export_result(candidate, settings.output_dir)
+            break
+          except OutputExistsError:
+            if number == 1000:
+              raise
       except (ValueError, OSError, RuntimeError):
         logger.exception('Web transcription failed.')
         self._json(

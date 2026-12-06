@@ -37,6 +37,11 @@
     <form id="transcribe-form">
       <label for="url">Enlace de YouTube</label>
       <input id="url" name="url" type="url" placeholder="https://www.youtube.com/watch?v=…" required autocomplete="url">
+      <label for="language">Idioma</label>
+      <select id="language" name="language">
+        <option value="es">Español</option>
+        <option value="en">Inglés</option>
+      </select>
       <div class="actions">
         <button id="submit" type="submit">Obtener transcripción</button>
         <button id="stop" class="secondary" type="button">Detener servidor</button>
@@ -46,6 +51,7 @@
     <article id="result" hidden>
       <h2 id="title"></h2>
       <p id="details" class="muted"></p>
+      <button id="copy" type="button">Copiar texto</button>
       <div id="transcript"></div>
     </article>
   </main>
@@ -64,7 +70,7 @@
         const response = await fetch('/api/transcribe', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: document.querySelector('#url').value }),
+          body: JSON.stringify({ url: document.querySelector('#url').value, language: document.querySelector('#language').value }),
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'No se pudo obtener la transcripción.');
@@ -78,6 +84,16 @@
         message.textContent = error instanceof Error ? error.message : 'Error inesperado.';
       } finally {
         submit.disabled = false;
+      }
+    });
+    document.querySelector('#copy').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(document.querySelector('#transcript').textContent);
+        message.className = '';
+        message.textContent = 'Texto copiado.';
+      } catch {
+        message.className = 'error';
+        message.textContent = 'No se pudo copiar el texto.';
       }
     });
     document.querySelector('#stop').addEventListener('click', async () => {

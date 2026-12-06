@@ -1,6 +1,7 @@
 from email.message import Message
 from io import BytesIO
 import json
+from pathlib import Path
 import pytest
 
 from audio_transcriber.config import Settings
@@ -66,13 +67,13 @@ def make_handler(
 
 
 def test_transcribe_endpoint_validates_url_and_returns_structured_result(
-  monkeypatch: object,
+  monkeypatch: object, tmp_path: Path,
 ) -> None:
   observed: list[str] = []
 
   class Pipeline:
     def __init__(self, _settings: Settings) -> None:
-      pass
+      assert _settings.language == 'en'
 
     def transcribe_result(self, url: str) -> TranscriptionResult:
       observed.append(url)
@@ -83,8 +84,8 @@ def test_transcribe_endpoint_validates_url_and_returns_structured_result(
 
   monkeypatch.setattr(web, 'TranscriptionPipeline', Pipeline)
   handler, _server, output = make_handler(
-    monkeypatch, Settings(),
-    json.dumps({'url': 'https://youtu.be/abcdefghijk'}),
+    monkeypatch, Settings(output_dir=tmp_path),
+    json.dumps({'url': 'https://youtu.be/abcdefghijk', 'language': 'en'}),
     '/api/transcribe',
   )
   handler.do_POST()
@@ -92,9 +93,9 @@ def test_transcribe_endpoint_validates_url_and_returns_structured_result(
   assert handler.sent_status == 200
   assert body['title'] == 'Demo'
   assert body['text'] == 'Hello'
+  assert (tmp_path / 'Demo.txt').read_text() == 'Hello\n'
   assert body['method'] == 'subtitles'
   assert observed == ['https://youtu.be/abcdefghijk']
-
   invalid, _server, invalid_output = make_handler(
     monkeypatch, Settings(), json.dumps({'url': 'https://example.com'}),
     '/api/transcribe',
@@ -103,6 +104,39 @@ def test_transcribe_endpoint_validates_url_and_returns_structured_result(
   assert invalid.sent_status == 400
   assert json.loads(invalid_output.getvalue())['error']
   assert observed == ['https://youtu.be/abcdefghijk']
+
+
+def test_interface_offers_language_and_copy() -> None:
+  page = web.read_index()
+  assert 'value="es"' in page and 'value="en"' in page
+  assert 'navigator.clipboard.writeText' in page
+
+
+def test_existing_long_transcript_is_preserved(
+  monkeypatch: object, tmp_path: Path,
+) -> None:
+  class Pipeline:
+    def __init__(self, _settings: Settings) -> None:
+      pass
+
+    def transcribe_result(self, url: str) -> TranscriptionResult:
+      return TranscriptionResult(
+        'x' * 160, (TranscriptSegment(0.0, 1.0, 'New'),),
+        TranscriptionMethod.SUBTITLES, 'es', url,
+      )
+
+  monkeypatch.setattr(web, 'TranscriptionPipeline', Pipeline)
+  existing = tmp_path / (('x' * 160) + '.txt')
+  existing.write_text('Original', encoding='utf-8')
+  handler, _server, _output = make_handler(
+    monkeypatch, Settings(output_dir=tmp_path),
+    json.dumps({'url': 'https://youtu.be/abcdefghijk', 'language': 'es'}),
+    '/api/transcribe',
+  )
+  handler.do_POST()
+  assert handler.sent_status == 200
+  assert existing.read_text(encoding='utf-8') == 'Original'
+  assert len(list(tmp_path.glob('*.txt'))) == 2
 
 
 def test_server_is_loopback_only_and_ui_has_stop_control() -> None:

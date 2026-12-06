@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install update transcribe test lint typecheck check clean info
+.PHONY: help install update transcribe web test lint typecheck check clean info
 
 # Read raw make variable values once; user input is passed as environment data.
 export TRANSCRIBER_MAKE_INPUT := $(value INPUT)
@@ -26,6 +26,7 @@ help: ## Show available commands
 	@echo   make install       Install project dependencies with Poetry
 	@echo   make update        Update dependencies with Poetry
 	@echo   make transcribe    Transcribe INPUT=URL-or-audio-file
+	@echo   make web           Start the local web interface
 	@echo   make test          Run pytest
 	@echo   make lint          Run Flake8
 	@echo   make typecheck     Run mypy
@@ -41,6 +42,9 @@ update: ## Update dependencies
 
 transcribe: ## Transcribe a URL or local audio file
 	poetry run python -m audio_transcriber.make_transcribe
+
+web: ## Start the local web interface
+	poetry run transcriber web
 
 test: ## Run unit tests
 	poetry run pytest

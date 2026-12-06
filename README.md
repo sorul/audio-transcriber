@@ -1,27 +1,56 @@
-# Audio Transcriber
+# Audio Transcriber 🎥🎤
 
-CLI local-first para obtener transcripciones de vídeos de YouTube y archivos de audio. Primero recupera subtítulos existentes; cuando no los hay, descarga solo
-la pista de audio y ejecuta Faster Whisper localmente. No utiliza servicios de
-transcripción de pago.
+**Paste a YouTube link and get its transcript in your browser.**
 
-## Requisitos e instalación de herramientas
+Audio Transcriber combines a local web interface with a command-line tool for
+transcribing YouTube videos and audio files. It first looks for existing captions;
+if none are available in the requested language, it downloads the audio and uses
+Faster Whisper on your computer. No paid transcription API is required.
 
-- Python 3.11 o posterior (este lock limita el máximo compatible a Python
-  3.14, porque `youtube-transcript-api` declara soporte hasta `<3.15`).
-- [Poetry 2.x](https://python-poetry.org/docs/#installation), gestor del entorno
-  y dependencias del proyecto.
-- GNU Make, necesario solo para los comandos de conveniencia. En Debian/Ubuntu:
-  `sudo apt-get install make`. En macOS puede usarse `brew install make`.
-  En Windows 11 puede instalarse [MSYS2](https://www.msys2.org/) y ejecutar
-  `pacman -S make` en su terminal; también puede usarse WSL.
-- FFmpeg disponible en `PATH`. En Debian/Ubuntu: `sudo apt-get install ffmpeg`;
-  en macOS: `brew install ffmpeg`. En Windows use la página oficial de
-  [descargas de FFmpeg](https://ffmpeg.org/download.html), que enlaza builds
-  mantenidos por terceros; agregue su carpeta `bin` a `PATH`. Confirme la
-  instalación con `ffmpeg -version`.
+> Whisper transcription runs locally. Fetching captions or downloading audio
+> and models requires an internet connection.
 
-Para instalar Poetry, siga su [guía oficial de instalación](https://python-poetry.org/docs/#installation).
-Después de instalar las herramientas del sistema, desde la raíz del proyecto:
+### What can you do?
+
+- **Paste and transcribe:** enter a URL in the local web interface.
+- **Choose a language:** select Spanish or English in the web interface.
+- **Save and copy:** get a TXT file and copy its text with one click.
+- **Work with audio:** use the CLI with local audio files and export TXT or SRT.
+- **Use your hardware:** run on CPU or configure a compatible CUDA GPU.
+
+## Quick start
+
+With Python, Poetry, Make, and FFmpeg installed, run the following from the
+project directory:
+
+```bash
+poetry install
+cp .env.example .env
+make web
+```
+
+Open **http://127.0.0.1:8765/** if your browser does not open automatically.
+Paste a link, choose a language, and click **Obtener transcripción**. By default,
+the file is saved in `transcriptions/` inside the project directory.
+
+## Requirements and installation
+
+- Python 3.11 or later (the current lock supports up to Python 3.14 because
+  `youtube-transcript-api` declares support for `<3.15`).
+- [Poetry 2.x](https://python-poetry.org/docs/#installation) for managing the
+  project environment and dependencies.
+- GNU Make, needed only for the convenience commands. On Debian/Ubuntu, run
+  `sudo apt-get install make`; on macOS, use `brew install make`. On Windows 11,
+  install [MSYS2](https://www.msys2.org/) and run `pacman -S make` in its
+  terminal, or use WSL.
+- FFmpeg available in `PATH`. On Debian/Ubuntu, run `sudo apt-get install ffmpeg`;
+  on macOS, use `brew install ffmpeg`. On Windows, use the official
+  [FFmpeg downloads page](https://ffmpeg.org/download.html), which links to
+  third-party builds, and add its `bin` folder to `PATH`. Verify the
+  installation with `ffmpeg -version`.
+
+Follow the [official installation guide](https://python-poetry.org/docs/#installation)
+for Poetry. After installing the system tools, run from the project directory:
 
 ```bash
 poetry install
@@ -29,11 +58,38 @@ cp .env.example .env
 poetry run transcriber --help
 ```
 
-En Windows copie `.env.example` manualmente como `.env` si no dispone del
-comando `cp`. Los modelos se descargan bajo demanda y se guardan en la caché
-local de Hugging Face/Faster Whisper; la aplicación no los elimina.
+On Windows, copy `.env.example` manually as `.env` if `cp` is unavailable.
+Models are downloaded on demand and stored in the local Hugging Face/Faster
+Whisper cache; the application does not remove them.
 
-## Uso de la CLI
+## Web interface
+
+Run `make web` from the project directory. If the browser does not open
+automatically, visit `http://127.0.0.1:8765/`. The page lets you choose Spanish
+or English, save the transcript, and copy it. Use **Detener servidor** to stop
+the local server.
+
+### Windows shortcut with WSL2
+
+1. In a WSL terminal, go to the project directory and run `pwd` to get its path
+   and `poetry env info --executable` to get the environment's Python path.
+2. On the Windows desktop, right-click and select **New → Shortcut**.
+3. In the location field, enter the following destination, replacing both paths
+   with the values from step 1:
+
+   ```text
+   wsl.exe --cd /path/to/project /path/to/environment/python -m audio_transcriber.cli web
+   ```
+
+4. Click **Next**, enter a name, and finish creating the shortcut.
+5. Double-click the shortcut. If the browser does not open automatically,
+   visit `http://127.0.0.1:8765/`.
+
+The command uses the default WSL distribution. If you move the project or
+recreate the Poetry environment, update the paths in the shortcut's
+**Properties**. Enclose paths containing spaces in double quotes.
+
+## CLI usage
 
 ```bash
 poetry run transcriber youtube 'https://www.youtube.com/watch?v=VIDEO_ID'
@@ -43,18 +99,19 @@ poetry run transcriber transcribe audio.mp3 --format srt --overwrite
 poetry run transcriber youtube 'https://youtu.be/VIDEO_ID' --force-whisper
 ```
 
-`transcribe` detecta automáticamente si la entrada es una URL o un archivo.
-Las opciones principales son `--language` (`auto` por defecto), `--model`,
-`--device` (`auto`, `cpu` o `cuda`), `--compute-type`, `--output`, `--format`
-(`txt` o `srt`), `--force-whisper`, `--overwrite` y `--verbose`.
-Los subtítulos de YouTube mantienen sus marcas temporales originales. Un SRT
-solo se escribe cuando hay marcas temporales reales; no se inventan tiempos.
+`transcribe` automatically detects whether the input is a URL or a file. The
+main options are `--language` (defaults to `auto`), `--model`, `--device`
+(`auto`, `cpu`, or `cuda`), `--compute-type`, `--output`, `--format` (`txt` or
+`srt`), `--force-whisper`, `--overwrite`, and `--verbose`. YouTube captions
+retain their original timestamps. SRT is written only when genuine timestamps
+are available; timestamps are never invented.
 
 ## Make
 
 ```bash
 make help
 make install
+make web
 make transcribe INPUT='https://youtu.be/VIDEO_ID'
 make transcribe INPUT='audio.mp3' MODEL=medium DEVICE=cuda
 make transcribe INPUT='audio.mp3' ARGS='--verbose --format srt'
@@ -66,71 +123,71 @@ make info
 make clean
 ```
 
-Para obtener los subtítulos en español y reemplazar una transcripción existente:
+To obtain Spanish captions and replace an existing transcript:
 
 ```bash
 make transcribe INPUT='https://www.youtube.com/watch?v=9y9VDeFzyTE' ARGS='--language es --overwrite'
 ```
 
-Make pasa la entrada como dato de entorno a un helper Python y no la interpola
-en una orden de shell. `ARGS` se divide con reglas `shlex` y se pasa como
-argumentos de proceso. `clean` elimina únicamente cachés Python, cobertura y
-salidas de compilación; no borra transcripciones, modelos, `.env` ni entornos
-virtuales.
+Make passes the input as environment data to a Python helper instead of
+interpolating it into a shell command. `ARGS` is split using `shlex` rules and
+passed as process arguments. `clean` removes only Python caches, coverage data,
+and build output; it does not delete transcripts, models, `.env`, or virtual
+environments.
 
-## Configuración
+## Configuration
 
-Las opciones CLI explícitas tienen prioridad, seguidas de variables de entorno,
-`.env` y valores predeterminados.
+Explicit CLI options take precedence, followed by environment variables, `.env`,
+and default values.
 
-| Variable | Predeterminado | Descripción |
+| Variable | Default | Description |
 |---|---|---|
-| `TRANSCRIBER_LANGUAGE` | `auto` | Código de idioma o detección automática |
-| `TRANSCRIBER_MODEL` | `small` | `tiny`, `base`, `small`, `medium`, `large-v3` o `turbo` |
-| `TRANSCRIBER_DEVICE` | `auto` | `auto`, `cpu` o `cuda` |
-| `TRANSCRIBER_COMPUTE_TYPE` | `auto` | Precisión compatible con el dispositivo |
-| `TRANSCRIBER_OUTPUT_DIR` | `./transcriptions` | Directorio de resultados |
-| `TRANSCRIBER_VAD_FILTER` | `true` | Filtrado de silencios por VAD |
-| `TRANSCRIBER_LOG_LEVEL` | `INFO` | Nivel de logging |
-| `TRANSCRIBER_MODEL_CACHE` | caché local | Directorio de caché de modelos |
+| `TRANSCRIBER_LANGUAGE` | `auto` | CLI language; `auto` selects the first available manual caption |
+| `TRANSCRIBER_MODEL` | `small` | `tiny`, `base`, `small`, `medium`, `large-v3`, or `turbo` |
+| `TRANSCRIBER_DEVICE` | `auto` | `auto`, `cpu`, or `cuda` |
+| `TRANSCRIBER_COMPUTE_TYPE` | `auto` | Device-compatible precision |
+| `TRANSCRIBER_OUTPUT_DIR` | `./transcriptions` | Output directory |
+| `TRANSCRIBER_VAD_FILTER` | `true` | Voice activity detection filter |
+| `TRANSCRIBER_LOG_LEVEL` | `INFO` | Logging level |
+| `TRANSCRIBER_MODEL_CACHE` | local cache | Model cache directory |
 
-La resolución Poetry actual emplea Faster Whisper 1.2.1 y CTranslate2 4.8.4.
-Según la [documentación oficial de Faster Whisper](https://github.com/SYSTRAN/faster-whisper#requirements),
-la GPU requiere cuBLAS para CUDA 12 y cuDNN 9 para CUDA 12; la aceleración CPU
-no requiere bibliotecas NVIDIA. Consulte las guías del proveedor para
-[instalar CUDA en Linux](https://docs.nvidia.com/cuda/cuda-installation-guide-linux/),
-[instalar cuDNN](https://docs.nvidia.com/deeplearning/cudnn/installation/) y
-confirmar la compatibilidad del driver y la GPU. La versión exacta del driver
-depende del sistema y del hardware; esta aplicación no instala drivers ni CUDA.
+The current Poetry resolution uses Faster Whisper 1.2.1 and CTranslate2 4.8.4.
+According to the [official Faster Whisper documentation](https://github.com/SYSTRAN/faster-whisper#requirements),
+GPU use requires cuBLAS for CUDA 12 and cuDNN 9 for CUDA 12; CPU acceleration
+does not require NVIDIA libraries. Consult the vendor guides to
+[install CUDA on Linux](https://docs.nvidia.com/cuda/cuda-installation-guide-linux/),
+[install cuDNN](https://docs.nvidia.com/deeplearning/cudnn/installation/), and
+confirm driver and GPU compatibility. The exact driver version depends on the
+system and hardware; this application does not install drivers or CUDA.
 
-En modo `auto`, se comprueba si CTranslate2 reconoce tipos de cómputo CUDA. Si
-CUDA no está disponible se utiliza CPU y se registra el motivo. Si el trabajo
-CUDA falla incluso durante la evaluación diferida de segmentos, se vuelve a
-intentar en CPU. `--device cuda` es explícito y falla con un error visible, sin
-fallback silencioso. `auto` selecciona `float16` en CUDA e `int8` en CPU salvo
-que se configure `compute_type`.
+In `auto` mode, the application checks whether CTranslate2 recognizes CUDA
+compute types. If CUDA is unavailable, it uses CPU and logs the reason. If CUDA
+fails, including during lazy segment evaluation, it retries on CPU. An explicit
+`--device cuda` fails visibly without silently falling back. `auto` selects
+`float16` on CUDA and `int8` on CPU unless `compute_type` is configured.
 
-## Subtítulos y Whisper
+## Captions and Whisper
 
-Los subtítulos existentes suelen ser más rápidos y no requieren cargar un
-modelo, aunque pueden tener errores o no existir en el idioma solicitado.
-`--force-whisper` ignora las leyendas y realiza una transcripción nueva. La
-transcripción Whisper se ejecuta localmente; los modelos se descargan de forma
-explícita por Faster Whisper la primera vez que se solicitan.
+Existing captions are usually faster and do not require loading a model, though
+they can contain errors or may not exist in the requested language.
+`--force-whisper` ignores captions and performs a new transcription. Whisper
+transcription runs locally; Faster Whisper downloads models explicitly the first
+time they are requested.
 
-Los nombres de salida se sanean para Windows y POSIX. No se sobrescribe ningún
-archivo existente salvo que se indique `--overwrite`. La descarga temporal de
-audio de YouTube se elimina incluso si falla la transcripción.
+Output filenames are sanitized for Windows and POSIX. Existing files are not
+overwritten unless `--overwrite` is specified in the CLI. In the web interface,
+if a name already exists, another file is saved with a numeric prefix. Temporary
+YouTube audio downloads are removed even if transcription fails.
 
-## Solución de problemas
+## Troubleshooting
 
-- **FFmpeg no encontrado:** instale FFmpeg y confirme que `ffmpeg` funciona
-  desde la misma terminal.
-- **YouTube bloquea la solicitud:** compruebe acceso legítimo desde su red; los
-  errores de conexión y restricciones no se ocultan ni se tratan como ausencia
-  de subtítulos.
-- **CUDA/cuDNN incompatible:** use `--device cpu` o instale las versiones
-  compatibles con Faster Whisper/CTranslate2. En `auto` se registra el fallback.
-- **Memoria GPU insuficiente:** pruebe `--model small` o `--device cpu`.
-- **Salida existente:** elija otro directorio o añada `--overwrite` de forma
-  intencional.
+- **FFmpeg not found:** install FFmpeg and confirm that `ffmpeg` works in the
+  same terminal.
+- **YouTube blocks the request:** verify legitimate access from your network;
+  connection errors and restrictions are not hidden or treated as missing
+  captions.
+- **Incompatible CUDA/cuDNN:** use `--device cpu` or install versions compatible
+  with Faster Whisper/CTranslate2. Fallbacks are logged in `auto` mode.
+- **Insufficient GPU memory:** try `--model small` or `--device cpu`.
+- **Output already exists:** choose another directory or deliberately add
+  `--overwrite`.
