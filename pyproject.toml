@@ -1,0 +1,40 @@
+[project]
+name = "video-transcription"
+version = "0.1.0"
+description = "Local-first YouTube and audio transcription CLI"
+authors = [{ name = "sorul", email = "cromerovargas2d@gmail.com" }]
+readme = "README.md"
+requires-python = ">=3.11,<3.15"
+dependencies = [
+  "faster-whisper (>=1.2.1,<2.0.0)",
+  "pydantic-settings (>=2.11.0,<3.0.0)",
+  "typer (>=0.20.0,<1.0.0)",
+  "youtube-transcript-api (>=1.2.3,<2.0.0)",
+  "yt-dlp (>=2025.10.14)",
+]
+
+[dependency-groups]
+dev = [
+  "flake8 (>=7.3.0,<8.0.0)",
+  "flake8-quotes (>=3.4.0,<4.0.0)",
+  "mypy (>=1.18.2,<2.0.0)",
+  "pytest (>=8.4.2,<9.0.0)",
+]
+
+[project.scripts]
+transcriber = "audio_transcriber.cli:app"
+
+[tool.poetry]
+packages = [{ include = "audio_transcriber", from = "src" }]
+include = [{ path = "src/audio_transcriber/static/**/*", format = ["sdist", "wheel"] }]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+
+[[tool.mypy.overrides]]
+module = ["youtube_transcript_api.*", "yt_dlp.*", "faster_whisper.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

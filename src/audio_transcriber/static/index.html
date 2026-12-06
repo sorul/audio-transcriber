@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Transcripciones locales</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color-scheme: light dark; }
+    body { margin: 0; background: #f3f5f7; color: #17202a; }
+    main { box-sizing: border-box; width: min(860px, 100%); margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    h1 { margin-bottom: .4rem; }
+    .muted { color: #59636e; }
+    form, article { background: white; border: 1px solid #dce1e6; border-radius: 12px; padding: 1.25rem; margin-top: 1.5rem; }
+    label { display: block; font-weight: 650; margin-bottom: .5rem; }
+    input { box-sizing: border-box; width: 100%; padding: .8rem; font: inherit; border: 1px solid #929ba5; border-radius: 7px; }
+    .actions { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: .9rem; }
+    button { padding: .7rem 1rem; border: 0; border-radius: 7px; background: #175cd3; color: white; font: inherit; font-weight: 650; cursor: pointer; }
+    button.secondary { background: #475467; }
+    button:disabled { opacity: .65; cursor: progress; }
+    #message { min-height: 1.5rem; margin: 1rem 0 0; }
+    #message.error { color: #b42318; }
+    #transcript { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+    article[hidden] { display: none; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #101828; color: #eaecf0; }
+      form, article { background: #1d2939; border-color: #344054; }
+      .muted { color: #b9c1cc; }
+      input { background: #101828; border-color: #667085; color: inherit; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Transcripciones locales</h1>
+    <p class="muted">Pegá un enlace de YouTube. Primero se buscan subtítulos; si no hay, se usa Whisper en este equipo.</p>
+    <form id="transcribe-form">
+      <label for="url">Enlace de YouTube</label>
+      <input id="url" name="url" type="url" placeholder="https://www.youtube.com/watch?v=…" required autocomplete="url">
+      <div class="actions">
+        <button id="submit" type="submit">Obtener transcripción</button>
+        <button id="stop" class="secondary" type="button">Detener servidor</button>
+      </div>
+      <p id="message" role="status" aria-live="polite"></p>
+    </form>
+    <article id="result" hidden>
+      <h2 id="title"></h2>
+      <p id="details" class="muted"></p>
+      <div id="transcript"></div>
+    </article>
+  </main>
+  <script>
+    const form = document.querySelector('#transcribe-form');
+    const submit = document.querySelector('#submit');
+    const message = document.querySelector('#message');
+    const result = document.querySelector('#result');
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      submit.disabled = true;
+      message.className = '';
+      message.textContent = 'Procesando…';
+      result.hidden = true;
+      try {
+        const response = await fetch('/api/transcribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: document.querySelector('#url').value }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'No se pudo obtener la transcripción.');
+        document.querySelector('#title').textContent = data.title;
+        document.querySelector('#details').textContent = `${data.method === 'subtitles' ? 'Subtítulos' : 'Whisper local'} · ${data.language || 'Idioma sin detectar'}`;
+        document.querySelector('#transcript').textContent = data.text;
+        result.hidden = false;
+        message.textContent = 'Transcripción lista.';
+      } catch (error) {
+        message.className = 'error';
+        message.textContent = error instanceof Error ? error.message : 'Error inesperado.';
+      } finally {
+        submit.disabled = false;
+      }
+    });
+    document.querySelector('#stop').addEventListener('click', async () => {
+      message.className = '';
+      message.textContent = 'Cerrando el servidor local…';
+      try {
+        const response = await fetch('/api/shutdown', { method: 'POST' });
+        if (!response.ok) throw new Error();
+        document.querySelector('#stop').disabled = true;
+        submit.disabled = true;
+        message.textContent = 'Servidor detenido. Podés cerrar esta pestaña.';
+      } catch {
+        message.className = 'error';
+        message.textContent = 'No se pudo detener el servidor.';
+      }
+    });
+  </script>
+</body>
+</html>
